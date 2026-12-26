@@ -1,5 +1,9 @@
 # cassandra-orm4nest
 
+[![NPM version](https://img.shields.io/npm/v/cassandra-orm4nest.svg?style=flat)](https://www.npmjs.com/package/cassandra-orm4nest)
+[![NPM monthly downloads](https://img.shields.io/npm/dm/cassandra-orm4nest.svg?style=flat)](https://npmjs.org/package/cassandra-orm4nest)
+[![NPM total downloads](https://img.shields.io/npm/dt/cassandra-orm4nest.svg?style=flat)](https://npmjs.org/package/cassandra-orm4nest)
+
 基于`cassandra-driver`的NestJS Cassandra ORM封装，提供装饰器实体映射、模块化依赖注入、常用 CRUD 基类及运行时表结构自动同步能力。
 
 ## 安装

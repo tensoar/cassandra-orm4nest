@@ -1,8 +1,12 @@
 # cassandra-orm4nest
 
+[![NPM version](https://img.shields.io/npm/v/cassandra-orm4nest.svg?style=flat)](https://www.npmjs.com/package/cassandra-orm4nest)
+[![NPM monthly downloads](https://img.shields.io/npm/dm/cassandra-orm4nest.svg?style=flat)](https://npmjs.org/package/cassandra-orm4nest)
+[![NPM total downloads](https://img.shields.io/npm/dt/cassandra-orm4nest.svg?style=flat)](https://npmjs.org/package/cassandra-orm4nest)
+
 A NestJS Cassandra ORM wrapper built on top of `cassandra-driver`, providing decorator-based entity mapping, modular dependency injection, a reusable CRUD base service, and runtime automatic schema synchronization.
 
-[中文文档](https://www.google.com/search?q=.%2FREADME_CN.md)
+[中文文档](./README_CN.md)
 
 ## Installation
 
