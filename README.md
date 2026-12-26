@@ -407,41 +407,6 @@ export class DeviceService extends BaseService<Device> {
 | `syncSchema(options?)` | Manually triggers schema synchronization for the current entity and returns `SchemaSyncResult` |
 | `mapCqlAsExecution(cql, paramsHandler?, executionOptions?)` | `protected`: wraps raw CQL into a callable method, defaulting to entity-property-to-column mapping and transforms |
 
-### `TypedFindDocInfo<T>` / `TypedInsertDocInfo<T>` / `BatchExecutionOptions`
-
-* `TypedFindDocInfo<T>`: `{ fields?: (keyof T)[]; orderBy?: { [key in keyof T]?: 'asc' | 'desc' | 'ASC' | 'DESC' }; limit?: number }`
-* `TypedInsertDocInfo<T>`: `{ fields?: (keyof T)[]; ttl?: number; ifNotExists?: boolean }`
-* `BatchExecutionOptions`: extends `mapping.MappingExecutionOptions` with `chunkSize?: number` (unit: **number of entities per batch**; size batches according to row payload size to avoid exceeding Cassandra's `batch_size_fail_threshold_in_kb`)
-
-### Usage Examples
-
-```ts
-import { mapping } from 'cassandra-driver';
-
-const q = mapping.q;
-
-// 1. Insert one entity with TTL
-await deviceService.saveOne(device, { ttl: 86400, ifNotExists: true });
-
-// 2. Batch insert in chunks of 50 entities
-await deviceService.saveMany(devices, undefined, { chunkSize: 50 });
-
-// 3. Conditional query using mapping.q operators
-const list = await deviceService.findRealMany(
-  { serialNumber: 'dev-1', createTime: q.gte(startTime) },
-  { fields: ['serialNumber', 'createTime', 'version'], orderBy: { createTime: 'DESC' } },
-);
-
-// 4. Partial column update
-await deviceService.update(
-  { serialNumber: 'dev-1', createTime, version: 'v2.0.0' },
-  { fields: ['serialNumber', 'createTime', 'version'] },
-);
-
-// 5. Delete by partition key only
-await deviceService.delete({ serialNumber: 'dev-1' });
-```
-
 ### Custom Raw CQL Mapping
 
 When using `mapCqlAsExecution`, omitting `paramsHandler` automatically maps entity property names to database column names and applies `fromModel` / `isJsonStr` transforms. Passing a custom `paramsHandler` forwards its return value directly to `client.execute`:

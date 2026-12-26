@@ -384,7 +384,7 @@ export class DeviceService extends BaseService<Device> {
 }
 ```
 
-### 方法一览
+### 方法列表
 
 | 方法签名 | 说明 |
 | :--- | :--- |
@@ -403,40 +403,6 @@ export class DeviceService extends BaseService<Device> {
 | `syncSchema(options?)` | 手动触发当前实体的表结构同步，返回 `SchemaSyncResult` |
 | `mapCqlAsExecution(cql, paramsHandler?, executionOptions?)` | `protected` 方法：将原生 CQL 包装为可执行函数，默认自动将实体属性名映射为数据库列名并应用转换 |
 
-### `TypedFindDocInfo<T>` / `TypedInsertDocInfo<T>` / `BatchExecutionOptions`
-
-* `TypedFindDocInfo<T>`：`{ fields?: (keyof T)[]; orderBy?: { [key in keyof T]?: 'asc' | 'desc' | 'ASC' | 'DESC' }; limit?: number }`
-* `TypedInsertDocInfo<T>`：`{ fields?: (keyof T)[]; ttl?: number; ifNotExists?: boolean }`
-* `BatchExecutionOptions`：继承 `mapping.MappingExecutionOptions`，额外增加 `chunkSize?: number`（单位：**实体条数**，注意根据单条数据体积控制，避免超过 Cassandra 的 `batch_size_fail_threshold_in_kb`）
-
-### 使用示例
-
-```ts
-import { mapping } from 'cassandra-driver';
-
-const q = mapping.q;
-
-// 1. 单条写入（带 TTL）
-await deviceService.saveOne(device, { ttl: 86400, ifNotExists: true });
-
-// 2. 批量写入（按每批 50 条拆分）
-await deviceService.saveMany(devices, undefined, { chunkSize: 50 });
-
-// 3. 条件查询（支持 mapping.q 操作符）
-const list = await deviceService.findRealMany(
-  { serialNumber: 'dev-1', createTime: q.gte(startTime) },
-  { fields: ['serialNumber', 'createTime', 'version'], orderBy: { createTime: 'DESC' } },
-);
-
-// 4. 局部字段更新
-await deviceService.update(
-  { serialNumber: 'dev-1', createTime, version: 'v2.0.0' },
-  { fields: ['serialNumber', 'createTime', 'version'] },
-);
-
-// 5. 仅按分区键删除
-await deviceService.delete({ serialNumber: 'dev-1' });
-```
 
 ### 自定义原生 CQL 映射
 
