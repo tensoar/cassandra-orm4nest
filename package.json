@@ -1,8 +1,12 @@
 {
   "name": "cassandra-orm4nest",
-  "version": "1.0.5",
+  "version": "2.0.0",
   "description": "cassandra orm support for nest.js",
   "main": "dist/lib/index.js",
+  "types": "dist/lib/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "author": "tensoar",
   "license": "MIT",
   "repository": {
@@ -10,18 +14,25 @@
     "url": "https://github.com/tensoar/cassandra-orm4nest"
   },
   "scripts": {
-    "test": "npx ts-node test/test.server.ts",
-    "build": "npx tsc"
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && npx tsc -p tsconfig.build.json",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "example": "npx ts-node -P example/tsconfig.json example/src/main.ts"
   },
   "keywords": [
     "cassandra",
     "orm",
-    "nestjs"
+    "nestjs",
+    "schema-sync"
   ],
   "devDependencies": {
+    "@types/jest": "^29.x",
     "@types/minimist": "^1.2.x",
-    "@types/node": "^16.x",
+    "@types/node": "^20.x",
+    "jest": "^29.x",
     "minimist": "^1.2.x",
+    "ts-jest": "^29.x",
     "typescript": "^4.7.x"
   },
   "peerDependencies": {

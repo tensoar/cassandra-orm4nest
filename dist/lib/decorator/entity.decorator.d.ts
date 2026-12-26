@@ -1,6 +1,3 @@
-interface TableDecoratorOptions {
-    keyspace: string;
-    table: string;
-}
+import { TableDecoratorOptions } from '../helper/types.helper';
+export { TableDecoratorOptions };
 export default function Entity(options: TableDecoratorOptions): ClassDecorator;
-export {};

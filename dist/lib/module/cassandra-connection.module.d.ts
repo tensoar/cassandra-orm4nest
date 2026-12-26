@@ -1,5 +1,13 @@
-import { DynamicModule } from "@nestjs/common";
-import { DseClientOptions } from "cassandra-driver";
-export default class CassandraConnectionModule {
-    static forRegister(options: DseClientOptions): DynamicModule;
+import { DynamicModule, OnApplicationShutdown } from '@nestjs/common';
+import { Client } from 'cassandra-driver';
+import { CassandraOrmAsyncOptions, CassandraOrmOptions } from '../helper/types.helper';
+export default class CassandraConnectionModule implements OnApplicationShutdown {
+    private readonly client;
+    private static readonly logger;
+    constructor(client: Client);
+    onApplicationShutdown(): Promise<void>;
+    private static createCoreProviders;
+    static forRegister(options: CassandraOrmOptions): DynamicModule;
+    static forRegisterAsync(asyncOptions: CassandraOrmAsyncOptions): DynamicModule;
+    private static createAsyncOptionsProviders;
 }

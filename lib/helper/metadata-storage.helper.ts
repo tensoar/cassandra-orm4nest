@@ -1,66 +1,222 @@
-// metadata-storage.helper.ts
+import { ClusteringOrderDirection, EntityConstructor, TableDecoratorOptions } from './types.helper';
+import { ENTITY_TABLE_METADATA_KEY } from './constants.helper';
 
 export interface ColumnMetadataOptions {
-    dbName: string, // 字段在数据库中的名称
-    isJonStr?: boolean, // 是否是JSON字符串，若数据库字段类型是字符串但存储的是JSON，可以设为true，则实体中属性字段类型可设为对象，在操作库时可自动来回转换
-    toModel?: (property: any) => any, // 转换函数，默认为null，用于设置数据库值到实体中属性值的转换规则
-    fromModel?: (colum: any) => any, // 转换函数，默认为null，用于设置实体中属性值到数据库中字段值的转换规则
-    propertyName: string  // 对应到实体的属性名
+    /** 字段在数据库中的名称 */
+    dbName: string;
+    /** 对应到实体的属性名 */
+    propertyName: string;
+    /** 数据库 CQL 类型 */
+    type?: string;
+    /** 是否为 JSON 字符串（读写自动 JSON.stringify / JSON.parse） */
+    isJsonStr?: boolean;
+    /** 是否为主键 */
+    primary?: boolean;
+    /** 是否为分区键（数字表示复合分区键顺序） */
+    partitionKey?: boolean | number;
+    /** 是否为聚簇键（数字表示聚簇键顺序） */
+    clusteringKey?: boolean | number;
+    /** 聚簇键排序方向 */
+    clusteringOrder?: ClusteringOrderDirection;
+    /** 是否为 STATIC 列 */
+    static?: boolean;
+    /** 是否自动创建二级索引 */
+    index?: boolean | string;
+    /** 声明顺序（用于在仅使用 primary: true 时稳定推断主键顺序） */
+    declarationOrder?: number;
+    /** 转换函数：数据库值 -> 实体属性值 */
+    toModel?: (columnValue: any) => any;
+    /** 转换函数：实体属性值 -> 数据库值 */
+    fromModel?: (propertyValue: any) => any;
 }
 
 export default class MetadataStorageHelper {
-    
-    // 存储类中每个属性的元数据
-    private static metadatasMap: Map<string, ColumnMetadataOptions[]> = new Map<string, ColumnMetadataOptions[]>();
-
+    // 使用 WeakMap 以类构造函数为键，避免同名类冲突以及打包压缩导致 className 失真
+    private static readonly classMetadatasMap = new WeakMap<Function, ColumnMetadataOptions[]>();
+    // 兼容历史通过 className 字符串读取的场景
+    private static readonly nameMetadatasMap = new Map<string, ColumnMetadataOptions[]>();
 
     /**
-     * 获取类在metadatasMap中的key值
+     * 获取类在字符串 Map 中的 key（仅用于兼容旧接口）
      */
-    static getClassMetadataKey(className: string) {
+    static getClassMetadataKey(className: string): string {
         return `CassandraOrm_${className}`;
     }
 
     /**
-     * 添加属性的元数据信息
-     * @param className 类名称
-     * @param options 元数据信息
+     * 添加属性的元数据信息（推荐使用类构造函数作为第一个参数）
      */
-    public static addColumMetadata(className: string, options: ColumnMetadataOptions | ColumnMetadataOptions[]) {
-        const key = this.getClassMetadataKey(className);
-        let metas = this.metadatasMap.get(key);
+    private static mergeColumnMeta(
+        prev: ColumnMetadataOptions | undefined,
+        next: ColumnMetadataOptions,
+        fallbackType?: string,
+    ): ColumnMetadataOptions {
+        if (!prev) {
+            return {
+                ...next,
+                dbName: next.dbName || next.propertyName,
+                type: next.type || fallbackType,
+            };
+        }
+        const merged: ColumnMetadataOptions = { ...prev };
+        for (const key of Object.keys(next) as Array<keyof ColumnMetadataOptions>) {
+            if (key === 'declarationOrder') continue;
+            const value = next[key];
+            if (key === 'dbName') {
+                if (value) {
+                    merged.dbName = value as string;
+                }
+            } else if (value !== undefined) {
+                (merged as any)[key] = value;
+            }
+        }
+        merged.dbName = merged.dbName || merged.propertyName;
+        merged.type = merged.type || fallbackType;
+        return merged;
+    }
+
+    public static addColumMetadata(
+        targetOrClassName: Function | string,
+        options: ColumnMetadataOptions | ColumnMetadataOptions[],
+        fallbackType?: string,
+    ): void {
+        const list = Array.isArray(options) ? options : [options];
+
+        if (typeof targetOrClassName === 'function') {
+            let metas = this.classMetadatasMap.get(targetOrClassName);
+            if (!metas) {
+                metas = [];
+                this.classMetadatasMap.set(targetOrClassName, metas);
+            }
+            for (const item of list) {
+                const existingIndex = metas.findIndex((m) => m.propertyName === item.propertyName);
+                if (existingIndex >= 0) {
+                    metas[existingIndex] = this.mergeColumnMeta(
+                        metas[existingIndex],
+                        item,
+                        fallbackType,
+                    );
+                } else {
+                    metas.push(
+                        this.mergeColumnMeta(
+                            undefined,
+                            { ...item, declarationOrder: item.declarationOrder ?? metas.length },
+                            fallbackType,
+                        ),
+                    );
+                }
+            }
+            this.syncNameMetadata(targetOrClassName.name, metas);
+            return;
+        }
+
+        const key = this.getClassMetadataKey(targetOrClassName);
+        let metas = this.nameMetadatasMap.get(key);
         if (!metas) {
             metas = [];
-            this.metadatasMap.set(key, metas);
+            this.nameMetadatasMap.set(key, metas);
         }
-        if (options instanceof Array) {
-            metas.push(...options);
-        } else {
-            metas.push(options)
+        for (const item of list) {
+            const existingIndex = metas.findIndex((m) => m.propertyName === item.propertyName);
+            if (existingIndex >= 0) {
+                metas[existingIndex] = this.mergeColumnMeta(
+                    metas[existingIndex],
+                    item,
+                    fallbackType,
+                );
+            } else {
+                metas.push(
+                    this.mergeColumnMeta(
+                        undefined,
+                        { ...item, declarationOrder: item.declarationOrder ?? metas.length },
+                        fallbackType,
+                    ),
+                );
+            }
         }
     }
 
-    /**
-     * 获取属性的元数据
-     * @param className 类名
-     * @param propertyName 属性名
-     * @returns 
-     */
-    public static getColumMetadata(className: string, propertyName: string) {
-        const key = this.getClassMetadataKey(className);
-        const metas = this.metadatasMap.get(key);
-        if (!metas) {
-            throw new Error(`this is no metadatas for Objet: ${className}`);
+    private static syncNameMetadata(className: string, metas: ColumnMetadataOptions[]): void {
+        if (!className) {
+            return;
         }
-        return metas.find(m => m.propertyName === propertyName);
+        this.nameMetadatasMap.set(this.getClassMetadataKey(className), [...metas]);
     }
 
     /**
-     * 获取类的所有属性的元数据
-     * @param className 类名
+     * 获取单个属性的元数据
      */
-    public static getColumMetadatasOfClass(className: string) {
-        const key = this.getClassMetadataKey(className);
-        return this.metadatasMap.get(key);
+    public static getColumMetadata(
+        targetOrClassName: Function | string,
+        propertyName: string,
+    ): ColumnMetadataOptions | undefined {
+        const metas = this.getColumMetadatasOfClass(targetOrClassName);
+        if (!metas || metas.length === 0) {
+            const label = typeof targetOrClassName === 'function' ? targetOrClassName.name : targetOrClassName;
+            throw new Error(`There is no metadata for Entity: ${label}`);
+        }
+        return metas.find((m) => m.propertyName === propertyName);
+    }
+
+    /**
+     * 获取类的所有属性元数据（支持继承链合并，子类同名属性覆盖父类）
+     */
+    public static getColumMetadatasOfClass(targetOrClassName: Function | string): ColumnMetadataOptions[] {
+        if (typeof targetOrClassName === 'function') {
+            const chain: Function[] = [];
+            let current: any = targetOrClassName;
+            while (current && current !== Function.prototype && current !== Object.prototype) {
+                chain.unshift(current);
+                current = Object.getPrototypeOf(current);
+            }
+
+            const merged = new Map<string, ColumnMetadataOptions>();
+            let order = 0;
+            for (const ctor of chain) {
+                const metas = this.classMetadatasMap.get(ctor);
+                if (!metas) continue;
+                for (const meta of metas) {
+                    if (!merged.has(meta.propertyName)) {
+                        merged.set(meta.propertyName, {
+                            ...meta,
+                            declarationOrder: order++,
+                        });
+                    } else {
+                        const prev = merged.get(meta.propertyName)!;
+                        merged.set(meta.propertyName, {
+                            ...prev,
+                            ...meta,
+                            declarationOrder: prev.declarationOrder,
+                        });
+                    }
+                }
+            }
+
+            if (merged.size > 0) {
+                return Array.from(merged.values());
+            }
+
+            // 回退兼容仅通过字符串注册的元数据
+            return this.nameMetadatasMap.get(this.getClassMetadataKey(targetOrClassName.name)) || [];
+        }
+
+        const key = this.getClassMetadataKey(targetOrClassName);
+        return this.nameMetadatasMap.get(key) || [];
+    }
+
+    /**
+     * 获取实体的 @Entity 表配置元数据
+     */
+    public static getTableMetadata(Entity: EntityConstructor | Function): TableDecoratorOptions {
+        const stored = Reflect.getMetadata(ENTITY_TABLE_METADATA_KEY, Entity) as TableDecoratorOptions | undefined;
+        if (stored) {
+            return stored;
+        }
+        const keyspace = Reflect.getMetadata('keyspace', Entity) as string | undefined;
+        const table = Reflect.getMetadata('table', Entity) as string | undefined;
+        if (!keyspace || !table) {
+            throw new Error(`Entity "${Entity?.name || String(Entity)}" is missing @Entity({ keyspace, table }) metadata.`);
+        }
+        return { keyspace, table };
     }
 }

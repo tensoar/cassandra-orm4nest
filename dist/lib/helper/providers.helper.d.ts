@@ -1,7 +1,10 @@
-import { Client, mapping } from "cassandra-driver";
-export declare function getMapperInjectName(Entity: ObjectConstructor): string;
-export declare function getMapperProviders(Entities: ObjectConstructor[]): {
-    provide: string;
-    inject: string[];
-    useFactory: (cassandraClient: Client) => mapping.Mapper;
-}[];
+import { Provider } from '@nestjs/common';
+import { EntityConstructor, ModelColumnOptions } from './types.helper';
+export declare class CassandraEntityRegistry {
+    private readonly entities;
+    register(entities: Array<EntityConstructor | Function>): void;
+    getAll(): Array<EntityConstructor | Function>;
+}
+export declare function getMapperInjectName(Entity: EntityConstructor | Function): string;
+export declare function buildMapperColumns(Entity: EntityConstructor | Function): Record<string, string | ModelColumnOptions>;
+export declare function getMapperProviders(Entities: Array<EntityConstructor | Function>): Provider[];

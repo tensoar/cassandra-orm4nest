@@ -1,1 +1,2 @@
-export default function InjectMapper(Entity: any): PropertyDecorator & ParameterDecorator;
+import { EntityConstructor } from '../helper/types.helper';
+export default function InjectMapper(Entity: EntityConstructor | Function): PropertyDecorator & ParameterDecorator;

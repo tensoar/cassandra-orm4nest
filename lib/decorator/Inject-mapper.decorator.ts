@@ -1,9 +1,7 @@
-// inject-mapper.decorator.ts
-import { Inject } from "@nestjs/common";
+import { Inject } from '@nestjs/common';
+import { getMapperInjectName } from '../helper/providers.helper';
+import { EntityConstructor } from '../helper/types.helper';
 
-import { getMapperInjectName } from "../helper/providers.helper";
-
-export default function InjectMapper(Entity: any) {
-    // 根据名称注入
+export default function InjectMapper(Entity: EntityConstructor | Function) {
     return Inject(getMapperInjectName(Entity));
 }
